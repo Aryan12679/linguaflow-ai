@@ -1,14 +1,13 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import { ArrowRightLeft, Copy, Check, Volume2, RotateCcw } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { ArrowRightLeft, Copy, Check, Volume2, RotateCcw, Download } from "lucide-react";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { VoiceInput } from "@/components/VoiceInput";
 import type { LanguageCode } from "@/lib/languages";
 
-// Mock translation for demo — in production this calls the AI backend
 function mockTranslate(text: string, _from: string, _to: string): Promise<string> {
   return new Promise((resolve) => {
     setTimeout(() => {
-      // Simple mock: reverse words for demo effect
       if (!text.trim()) return resolve("");
       resolve(`[${_to.toUpperCase()}] ${text}`);
     }, 300 + Math.random() * 400);
@@ -36,7 +35,6 @@ export function TranslatorPanel() {
       try {
         const result = await mockTranslate(text, sourceLang, targetLang);
         setOutputText(result);
-        // Trigger bloom
         setBloomActive(true);
         setTimeout(() => setBloomActive(false), 700);
       } catch {
@@ -82,34 +80,58 @@ export function TranslatorPanel() {
     speechSynthesis.speak(utterance);
   };
 
+  const handleDownload = () => {
+    if (!outputText) return;
+    const blob = new Blob([outputText], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `translation-${targetLang}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const charCount = inputText.length;
 
   return (
     <div className="flex flex-col h-full">
       {/* Header bar */}
-      <div className="flex items-center justify-between px-6 py-3 border-b border-border">
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="flex items-center justify-between px-6 py-3 border-b border-border"
+      >
         <div className="flex items-center gap-3">
           <LanguageSelector value={sourceLang} onChange={setSourceLang} showAutoDetect />
         </div>
 
-        <button
+        <motion.button
+          whileHover={{ scale: 1.15, rotate: 180 }}
+          whileTap={{ scale: 0.9 }}
+          transition={{ type: "spring", stiffness: 300 }}
           onClick={handleSwap}
           disabled={sourceLang === "auto"}
-          className="p-2 rounded bg-surface hover:bg-surface-hover transition-colors text-secondary-custom hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed"
+          className="p-2 rounded-lg bg-surface hover:bg-surface-hover transition-colors text-secondary-custom hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed"
           title="Swap languages"
         >
           <ArrowRightLeft className="w-4 h-4" />
-        </button>
+        </motion.button>
 
         <div className="flex items-center gap-3">
           <LanguageSelector value={targetLang} onChange={(v) => setTargetLang(v as LanguageCode)} />
         </div>
-      </div>
+      </motion.div>
 
       {/* Translation panels */}
       <div className="flex flex-1 min-h-0">
         {/* Input pane */}
-        <div className="flex-1 flex flex-col border-r border-border">
+        <motion.div
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.4, delay: 0.1 }}
+          className="flex-1 flex flex-col border-r border-border"
+        >
           <div className="flex-1 p-6">
             <textarea
               value={inputText}
@@ -125,59 +147,108 @@ export function TranslatorPanel() {
                 onTranscript={(t) => setInputText(t)}
                 lang={sourceLang === "auto" ? "en-US" : sourceLang}
               />
-              <button
+              <motion.button
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.9, rotate: -90 }}
                 onClick={() => { setInputText(""); setOutputText(""); }}
-                className="p-2 rounded bg-surface hover:bg-surface-hover transition-colors text-secondary-custom hover:text-foreground"
+                className="p-2 rounded-lg bg-surface hover:bg-surface-hover transition-colors text-secondary-custom hover:text-foreground"
                 title="Clear"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-              </button>
+              </motion.button>
             </div>
             <span className="text-xs text-tertiary font-mono">{charCount} chars</span>
           </div>
-        </div>
+        </motion.div>
 
         {/* Output pane */}
-        <div className="flex-1 flex flex-col">
+        <motion.div
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.4, delay: 0.1 }}
+          className="flex-1 flex flex-col"
+        >
           <div className="flex-1 p-6 overflow-y-auto" ref={outputRef}>
-            {isTranslating ? (
-              <div className="flex items-center gap-2">
-                <div className="w-1.5 h-1.5 rounded-full bg-mint animate-pulse" />
-                <span className="text-sm text-secondary-custom font-display">Translating...</span>
-              </div>
-            ) : outputText ? (
-              <p
-                className={`font-mono text-base leading-relaxed transition-colors duration-600 ${
-                  bloomActive ? "text-mint" : "text-foreground"
-                }`}
-              >
-                {outputText}
-              </p>
-            ) : (
-              <p className="text-tertiary font-mono text-base">Translation will appear here...</p>
-            )}
+            <AnimatePresence mode="wait">
+              {isTranslating ? (
+                <motion.div
+                  key="loading"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="flex items-center gap-3"
+                >
+                  <div className="flex gap-1">
+                    {[0, 1, 2].map((i) => (
+                      <motion.div
+                        key={i}
+                        className="w-1.5 h-1.5 rounded-full bg-mint"
+                        animate={{ y: [0, -6, 0] }}
+                        transition={{ duration: 0.6, repeat: Infinity, delay: i * 0.15 }}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-sm text-secondary-custom font-display">Translating...</span>
+                </motion.div>
+              ) : outputText ? (
+                <motion.p
+                  key="output"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4 }}
+                  className={`font-mono text-base leading-relaxed transition-colors duration-500 ${
+                    bloomActive ? "text-mint" : "text-foreground"
+                  }`}
+                >
+                  {outputText}
+                </motion.p>
+              ) : (
+                <motion.p
+                  key="placeholder"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="text-tertiary font-mono text-base"
+                >
+                  Translation will appear here...
+                </motion.p>
+              )}
+            </AnimatePresence>
           </div>
           <div className="flex items-center justify-between px-6 py-3 border-t border-border">
             <div className="flex items-center gap-2">
-              <button
+              <motion.button
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.9 }}
                 onClick={handleCopy}
                 disabled={!outputText}
-                className="p-2 rounded bg-surface hover:bg-surface-hover transition-colors text-secondary-custom hover:text-foreground disabled:opacity-30"
+                className="p-2 rounded-lg bg-surface hover:bg-surface-hover transition-colors text-secondary-custom hover:text-foreground disabled:opacity-30"
                 title="Copy translation"
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-mint" /> : <Copy className="w-3.5 h-3.5" />}
-              </button>
-              <button
+              </motion.button>
+              <motion.button
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.9 }}
                 onClick={handleSpeak}
                 disabled={!outputText}
-                className="p-2 rounded bg-surface hover:bg-surface-hover transition-colors text-secondary-custom hover:text-foreground disabled:opacity-30"
+                className="p-2 rounded-lg bg-surface hover:bg-surface-hover transition-colors text-secondary-custom hover:text-foreground disabled:opacity-30"
                 title="Listen"
               >
                 <Volume2 className="w-3.5 h-3.5" />
-              </button>
+              </motion.button>
+              <motion.button
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.9 }}
+                onClick={handleDownload}
+                disabled={!outputText}
+                className="p-2 rounded-lg bg-surface hover:bg-surface-hover transition-colors text-secondary-custom hover:text-foreground disabled:opacity-30"
+                title="Download translation"
+              >
+                <Download className="w-3.5 h-3.5" />
+              </motion.button>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     </div>
   );
