@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Mic, MicOff } from "lucide-react";
+import { motion } from "framer-motion";
 
 interface VoiceInputProps {
   onTranscript: (text: string) => void;
@@ -53,20 +54,27 @@ export function VoiceInput({ onTranscript, lang = "en-US" }: VoiceInputProps) {
 
   return (
     <div className="flex items-center gap-3">
-      <button
+      <motion.button
+        whileHover={{ scale: 1.1 }}
+        whileTap={{ scale: 0.9 }}
         onClick={toggle}
-        className={`p-2 rounded transition-all duration-200 ${
+        className={`p-2 rounded-lg transition-all duration-200 ${
           listening
-            ? "bg-primary/10 text-mint ring-1 ring-primary/30"
+            ? "bg-primary/10 text-mint ring-1 ring-primary/30 animate-glow"
             : "bg-surface hover:bg-surface-hover text-secondary-custom hover:text-foreground"
         }`}
         title={listening ? "Stop listening" : "Start voice input"}
       >
         {listening ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
-      </button>
+      </motion.button>
 
       {listening && (
-        <div className="flex items-center gap-[2px] h-5">
+        <motion.div
+          initial={{ opacity: 0, width: 0 }}
+          animate={{ opacity: 1, width: "auto" }}
+          exit={{ opacity: 0, width: 0 }}
+          className="flex items-center gap-[2px] h-5"
+        >
           {bars.map((delay, i) => (
             <div
               key={i}
@@ -78,7 +86,7 @@ export function VoiceInput({ onTranscript, lang = "en-US" }: VoiceInputProps) {
               }}
             />
           ))}
-        </div>
+        </motion.div>
       )}
     </div>
   );
